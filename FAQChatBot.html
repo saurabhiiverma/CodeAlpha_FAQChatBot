@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FAQ Chatbot</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f7fb;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+.chat-container {
+  width: 400px;
+  background: #fff;
+  padding: 15px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+#chat-box {
+  height: 300px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+.message {
+  padding: 8px;
+  margin: 5px 0;
+  border-radius: 5px;
+}
+.user {
+  background: #d1e7dd;
+  text-align: right;
+}
+.bot {
+  background: #e2e3e5;
+  text-align: left;
+}
+.input-area {
+  display: flex;
+}
+input {
+  flex: 1;
+  padding: 8px;
+}
+button {
+  padding: 8px 12px;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="chat-container">
+  <h2>🤖 FAQ Chatbot</h2>
+
+  <div id="chat-box"></div>
+
+  <div class="input-area">
+    <input type="text" id="user-input" placeholder="Ask something..." />
+    <button onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+const faqs = [
+  { question: "change password", answer: "Go to settings > account > change password." },
+  { question: "login", answer: "Enter your email and password on the login page." },
+  { question: "forgot password", answer: "Click on 'Forgot Password' and follow the steps." },
+  { question: "track order", answer: "Go to 'My Orders' and click on track order." },
+  { question: "refund policy", answer: "Refunds are processed within 5-7 working days." }
+];
+const stopwords = ["how","do","i","my","can","to","the","is","a","on","for","of"];
+function preprocess(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\s]/g, "")
+    .split(" ")
+    .filter(word => !stopwords.includes(word));
+}
+function cosineSimilarity(a, b) {
+  const words = [...new Set([...a, ...b])];
+  let v1 = [], v2 = [];
+
+  words.forEach(word => {
+    v1.push(a.includes(word) ? 1 : 0);
+    v2.push(b.includes(word) ? 1 : 0);
+  });
+
+  let dot = 0, mag1 = 0, mag2 = 0;
+
+  for (let i = 0; i < v1.length; i++) {
+    dot += v1[i] * v2[i];
+    mag1 += v1[i] * v1[i];
+    mag2 += v2[i] * v2[i];
+  }
+
+  mag1 = Math.sqrt(mag1);
+  mag2 = Math.sqrt(mag2);
+
+  if (mag1 === 0 || mag2 === 0) return 0;
+
+  return dot / (mag1 * mag2);
+}
+
+function keywordMatch(input) {
+  if (input.includes("login")) {
+    return "Enter your email and password on the login page.";
+  }
+  if (input.includes("change password")) {
+    return "Go to settings > account > change password.";
+  }
+  if (input.includes("forgot")) {
+    return "Click on 'Forgot Password' and follow the steps.";
+  }
+  if (input.includes("create account") || input.includes("signup") || input.includes("sign up") || input.includes("register")) {
+    return "Click on 'Sign Up' and fill in your details to create an account.";
+  }
+  return null;
+}
+function getResponse(userInput) {
+  const cleanInput = preprocess(userInput);
+
+  let bestScore = 0;
+  let bestAnswer = "Sorry, I didn’t understand that.";
+
+  faqs.forEach(faq => {
+    const cleanFAQ = preprocess(faq.question);
+    const score = cosineSimilarity(cleanInput, cleanFAQ);
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestAnswer = faq.answer;
+    }
+  });
+  if (bestScore < 0.3) {
+    const keywordAns = keywordMatch(userInput.toLowerCase());
+    return keywordAns || "Sorry, I didn’t understand that.";
+  }
+
+  return bestAnswer;
+}
+
+function sendMessage() {
+  const input = document.getElementById("user-input");
+  const chatBox = document.getElementById("chat-box");
+
+  const userText = input.value;
+  if (!userText.trim()) return;
+
+  chatBox.innerHTML += `<div class="message user">${userText}</div>`;
+
+  const botReply = getResponse(userText);
+
+  setTimeout(() => {
+    chatBox.innerHTML += `<div class="message bot">${botReply}</div>`;
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }, 500);
+
+  input.value = "";
+}
+</script>
+
+</body>
+</html>
